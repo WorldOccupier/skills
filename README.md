@@ -1,28 +1,35 @@
-### Skills
+# Skills
 
-This repo contains a bunch of skills that I have found myself using frequently. Each folder holds one skill as a `SKILL.md` file, following the Agent Skills format, so they work with Claude Code, Codex, Cursor, pi, and other agents that support it.
+A collection of [Agent Skills](https://agentskills.io/) for understanding code, making changes and checking the results in Codex, Claude Code and other compatible agents.
+
+## Install
+
+Choose one installation method to avoid duplicate skill folders.
+
+- **[macOS bundle](#precompiled-macos-bundle)** includes `catchup`, `prove-it-works` and `prove-it-works-on-screen`. No Rust or Python required.
+- **[Install from source](#install-from-source)** lets you choose from [all 16 skills](#skills-directory).
 
 ### Precompiled macOS bundle
 
-The bundle includes `catchup`, `prove-it-works` and `prove-it-works-on-screen`. Install FFmpeg and at least one of Codex CLI or Claude Code CLI. You can install the bundle without Rust or Python.
-
-Use the archive and matching `.sha256` file from the same build. For published bundles see [GitHub Releases](https://github.com/WorldOccupier/skills/releases). Choose `aarch64` for Apple Silicon or `x86_64` for Intel. From the directory containing both files, run:
+1. Install Codex CLI or Claude Code CLI and FFmpeg (`brew install ffmpeg`).
+2. From [GitHub Releases](https://github.com/WorldOccupier/skills/releases/latest), download the `.tar.gz` archive and matching `.sha256` file for your Mac. Choose **aarch64** for Apple Silicon or **x86_64** for Intel.
+3. In the folder containing both files, run the commands below to verify and install the bundle.
 
 ```sh
 arch=$(uname -m)
 if [ "$arch" = arm64 ]; then arch=aarch64; fi
 archive="skills-$arch-apple-darwin.tar.gz"
-mkdir -p "$HOME/.local/share/worldoccupier"
+dest="$HOME/.local/share/worldoccupier"
+
 shasum -a 256 -c "$archive.sha256" &&
-  tar -xzf "$archive" -C "$HOME/.local/share/worldoccupier" &&
-  "$HOME/.local/share/worldoccupier/skills/install.sh"
+  mkdir -p "$dest" &&
+  tar -xzf "$archive" -C "$dest" &&
+  "$dest/skills/install.sh"
 ```
 
-Keep the extracted folder in place. Setup links the skills into both discovery folders and registers the viewer in each installed CLI. It stops if another skill already occupies a link. Restart the clients after setup. The binaries are not notarized by Apple.
+**Restart your CLI.** The installer links the skills and registers the proof viewer. Keep the extracted folder in place. Setup stops if a skill link already points elsewhere.
 
-### Build a release
-
-Run `./packaging/package.sh` on a Mac with stable Rust to create the native archive in `dist/`. The macOS skill bundles workflow builds both architectures on manual runs. Pushing a `skills-v*` tag also prepares a draft GitHub release for review.
+The binaries are not notarized by Apple.
 
 ### Install from source
 
@@ -30,54 +37,69 @@ Run `./packaging/package.sh` on a Mac with stable Rust to create the native arch
 npx skills add WorldOccupier/skills -g
 ```
 
-To update later:
+Use `npx skills update -g` to update installed skills.
 
-```sh
-npx skills update -g
-```
+- **Catchup** builds automatically on first use and after source changes. It requires stable Rust and Cargo.
+- **Proof viewer** requires stable Rust, Cargo and FFmpeg. Run `./prove-it-works-on-screen/install.sh` from the repository root, then restart your CLI. Re-run the installer after viewer updates.
 
-### Catchup
+## Try it
 
-Run `~/.agents/skills/catchup/scripts/catchup --source codex` from your project, or omit `--source codex` for Claude Code. The launcher builds the local Rust binary with stable Cargo on first use and after updates. Use `--list` to preview sessions and `--pick 2` to read the second most recent one.
+| Ask your agent | What happens |
+| --- | --- |
+| “Where did we leave off?” | `catchup` summarizes the previous session in this project. |
+| “Show me the navigation fix before and after.” | `prove-it-works-on-screen` captures the change and gives you a comparison page. |
 
-### Shared proof viewer
+Click **Open comparison** to play the recordings separately or together. The local link works while the viewer is running. Save the HTML file to keep both recordings and watch them offline.
 
-With Rust (stable Cargo), FFmpeg and your preferred CLI installed, run this once from the repository root:
-
-```sh
-./prove-it-works-on-screen/install.sh
-```
-
-Restart both CLIs. Check `codex mcp get proof-viewer` and `claude mcp get proof-viewer`. Both should point to the same native Rust binary `target/release/proof-viewer`. Each CLI launches its own stdio process. Keep the checkout in place. The installer migrates user registrations for this checkout’s old Python server and leaves unrelated servers intact. Re-run it after changes to the Rust code or embedded HTML. To unregister, run `codex mcp remove proof-viewer` and `claude mcp remove proof-viewer --scope user`.
-
-Click **Open comparison** to view the page in your browser. The MCP serves that page on a private loopback URL until the server exits. Nothing opens automatically. If local listening is blocked or you use `--once`, open the returned HTML file instead.
-
-The tool returns PNG previews and a self-contained, offline HTML comparison. The HTML file includes the full recordings, so it can be moved independently. Copy it out of the temporary folder to keep it. It opens in dark mode with a light mode switch. Each side has separate play, seek, speed and fullscreen controls. Use Play both to resume both videos from their own positions, or reset first to compare from the beginning.
-
-Any harness with the compiled binary and FFmpeg can generate the same page without MCP. From the repository root, substitute absolute paths to your own recordings.
-
-```sh
-echo '{"title":"Navigation transition","before":["/tmp/before.mp4"],"after":["/tmp/after.mp4"]}' | prove-it-works-on-screen/target/release/proof-viewer --once
-```
-
-Claude Code's terminal hooks add clickable thumbnails. Desktop clients use images and video attachments or links directly.
-
-### What's inside
+## Skills directory
 
 | Skill | What it does |
 | --- | --- |
-| `bro` | Restates the last message in plain language, with no jargon. |
-| `catchup` | Reads just the end of the last session's transcript to pick up where you left off, instead of compacting. |
-| `explainer-video` | Makes a short motion-graphics explainer video in code with fframes. |
-| `how` | Explains how something in the codebase works, starting with an overview and going deeper on request. |
-| `implement` | My coding practices for writing and changing code. |
-| `nvim-agent-comments` | Reads and acts on comments left with the nvim-agent-comments Neovim plugin. |
-| `prove-it-works` | Verifies a change works before calling it done, and leaves a script you can run to check it yourself. |
-| `prove-it-works-on-screen` | Does `prove-it-works`, plus short before/after videos (or screenshots when a video adds nothing) for Codex and Claude Code. |
-| `reflect` | Reviews the session and lists what could be automated with new skills. |
-| `reproduce-and-fix` | Reproduces a bug, fixes the root cause, and explains the fix visually. |
-| `review-changes` | Reviews changes against the `implement` practices, checks them for breaking changes with `side-effect`, and tries to break them. |
-| `side-effect` | Finds what a change would break, how users would notice, and gives a verdict on whether it is safe. |
-| `unslop` | Cuts AI tells from writing. |
-| `visualize` | Explains the current topic with diagrams, code sketches, and focused diffs. |
-| `what` | Gives a short, checked answer to a "what" question about the codebase, with a minimal visual. |
+| [catchup](catchup/SKILL.md) | Resume work from a Claude Code or Codex session. |
+| [how](how/SKILL.md) | Explain how a part of the codebase works. |
+| [what](what/SKILL.md) | Answer a specific question about the code with a small visual. |
+| [implement](implement/SKILL.md) | Apply this repository’s coding practices. |
+| [reproduce-and-fix](reproduce-and-fix/SKILL.md) | Reproduce a bug, fix its cause and illustrate the fix. |
+| [side-effect](side-effect/SKILL.md) | Identify what could break and who would notice. |
+| [review-changes](review-changes/SKILL.md) | Review a change for regressions and test edge cases. |
+| [prove-it-works](prove-it-works/SKILL.md) | Verify a change and leave a script to repeat the check. |
+| [prove-it-works-on-screen](prove-it-works-on-screen/SKILL.md) | Compare before and after videos or screenshots. |
+| [commit-message](commit-message/SKILL.md) | Write concise Git commit messages. |
+| [nvim-agent-comments](nvim-agent-comments/SKILL.md) | Act on review comments left in Neovim. |
+| [visualize](visualize/SKILL.md) | Explain a topic with diagrams, code sketches or diffs. |
+| [explainer-video](explainer-video/SKILL.md) | Create a short animated explainer with fframes. |
+| [bro](bro/SKILL.md) | Restate the last message in plain language. |
+| [unslop](unslop/SKILL.md) | Edit out generic AI phrasing. |
+| [reflect](reflect/SKILL.md) | Spot recurring tasks worth turning into skills. |
+
+<details>
+<summary>Command-line examples and troubleshooting</summary>
+
+Run Catchup from your project. Omit `--source codex` for Claude Code.
+
+```sh
+~/.agents/skills/catchup/scripts/catchup --source codex --list
+~/.agents/skills/catchup/scripts/catchup --source codex --pick 2
+```
+
+Check the viewer registration with `codex mcp get proof-viewer` or `claude mcp get proof-viewer`. The command should point to `target/release/proof-viewer` inside the skill folder.
+
+To generate an offline page without MCP, run this from the repository or bundle root with absolute paths to your recordings.
+
+```sh
+echo '{"title":"Navigation transition","before":["/tmp/before.mp4"],"after":["/tmp/after.mp4"]}' |
+  ./prove-it-works-on-screen/target/release/proof-viewer --once
+```
+
+If the browser link is unavailable, open the returned HTML file directly. Claude Code’s terminal also supports clickable thumbnails.
+
+To unregister the viewer, run `codex mcp remove proof-viewer` or `claude mcp remove proof-viewer --scope user`.
+
+</details>
+
+<details>
+<summary>Build a macOS release</summary>
+
+Run `./packaging/package.sh` on a Mac with stable Rust to build a native archive in `dist/`. The [macOS workflow](.github/workflows/macos-bundles.yml) builds both architectures. Pushing a `skills-v*` tag also creates a draft release.
+
+</details>
