@@ -1,8 +1,6 @@
 import type { EngineInterface, Register } from 'claude-code'
 
-const TOOL_NAME = 'show_proof'
 const TOOL = 'mcp__proof-viewer__show_proof'
-const MAX_PNG_BYTES = 2 * 1024 * 1024
 const MAX_ROWS = 36
 // A recording is shown as one still frame, scaled to this width so the play
 // badge is the same size on every frame.
@@ -35,55 +33,7 @@ type ProofInput = { title?: string; before?: string[]; after?: string[]; before_
 const picturesByPath = new Map<string, Picture>()
 
 export const register: Register = on => {
-  on('session.start', async ($, e, next) => {
-    await $.tool.register({
-      name: TOOL_NAME,
-      description:
-        'Show before/after pictures inline in the transcript under this call. ' +
-        'Pass absolute paths to one PNG, PNG frames, or one GIF or video (mp4, mov, webm) per side. ' +
-        'Each side is shown as one picture: a PNG as is, numbered frames as the last one, ' +
-        'a GIF or video as one frame (the last, or the one at `before_at`/`after_at` seconds), ' +
-        'with a play badge the user can click to watch the whole video. ' +
-        'Omit `before` to show only the result of a new feature.',
-      isDeferred: false,
-      inputSchema: {
-        type: 'object',
-        properties: {
-          title: { type: 'string', description: 'What the images prove, e.g. "Login button no longer overlaps the footer"' },
-          before: { type: 'array', items: { type: 'string' }, description: 'Absolute paths of the state before the change: one PNG, PNG frames, or one GIF/video' },
-          after: { type: 'array', items: { type: 'string' }, description: 'Absolute paths of the state after the change: one PNG, PNG frames, or one GIF/video' },
-          before_at: { type: 'number', minimum: 0, description: 'Seconds into the before video of the frame that best shows the problem. Default: the last frame.' },
-          after_at: { type: 'number', minimum: 0, description: 'Seconds into the after video of the frame that best shows the fix. Default: the last frame.' },
-        },
-        required: ['after'],
-      },
-    })
-
-    return next(e)
-  })
-
-  on('tool.call', { tool: TOOL }, async ($, e) => {
-    const input = e as unknown as ProofInput
-    if ((input.after ?? []).length === 0) return { deny: '`after` needs at least one path.' }
-
-    const shown: string[] = []
-    for (const [label, paths, at] of [['before', input.before ?? [], input.before_at], ['after', input.after ?? [], input.after_at]] as const) {
-      if (paths.length === 0) continue
-      for (const path of paths) {
-        const problem = await checkSource($, path)
-        if (problem) return { deny: problem }
-      }
-      if (at !== undefined && (typeof at !== 'number' || !(at >= 0))) return { deny: `${label}_at: pass seconds, 0 or more.` }
-      const prepared = await prepare($, paths, at)
-      if ('deny' in prepared) return prepared
-      const problem = await checkPng($, prepared.path)
-      if (problem) return { deny: problem }
-      shown.push(prepared.path === paths[0] ? `${label} (${prepared.path})` : `${label} (${describeFrame(paths, at)}, ${prepared.path})`)
-    }
-
-    return { result: `Showing ${shown.join(' and ')} to the user under this call.` }
-  }).catch(() => ({ deny: 'proof-viewer failed to prepare the images.' }))
-
+  // The shared stdio server owns show_proof. Only customize terminal rendering here.
   // A click on a recording's picture, posted by play-area.tsx.
   on('ui.message', { module: 'hooks/play-area.tsx' }, async ($, e, next) => {
     const path = (e.data as { play?: unknown } | null)?.play
@@ -186,21 +136,6 @@ async function play($: EngineInterface, path: string): Promise<void> {
   if (opened.exitCode !== 0) $.ui.toast(`Could not open ${target}: ${opened.stderr.trim()}`)
 }
 
-async function checkSource($: EngineInterface, path: string): Promise<string | undefined> {
-  if (!path.startsWith('/')) return `${path}: pass an absolute path.`
-  if (!path.toLowerCase().endsWith('.png') && !VIDEO.test(path)) return `${path}: pass a PNG, a GIF or a video (mp4, mov, webm).`
-  const stat = await $.fs.stat(path).catch(() => undefined)
-  if (!stat || stat.kind !== 'file') return `${path}: no such file.`
-  return undefined
-}
-
-async function checkPng($: EngineInterface, path: string): Promise<string | undefined> {
-  const stat = await $.fs.stat(path).catch(() => undefined)
-  if (!stat || stat.kind !== 'file') return `${path}: no such file.`
-  if (stat.size > MAX_PNG_BYTES) return `${path}: ${stat.size} bytes is over the 2 MiB limit; downscale it first.`
-  return undefined
-}
-
 // One side becomes one PNG: a single PNG as is, numbered frames as the last
 // one, a GIF or video as one frame with a play badge, made once into a folder
 // named after the input, its mtime and the time asked for.
@@ -234,11 +169,6 @@ async function prepare($: EngineInterface, paths: string[], at?: number): Promis
   ])
   if (badged) return badged
   return { path: frame }
-}
-
-function describeFrame(paths: string[], at: number | undefined): string {
-  if (!VIDEO.test(paths[0]!)) return `the last of ${paths.length} frames`
-  return at === undefined ? 'the last frame' : `the frame at ${at}s`
 }
 
 async function ffmpeg($: EngineInterface, source: string, args: string[]): Promise<{ deny: string } | undefined> {

@@ -1,9 +1,9 @@
 ---
 name: prove-it-works-on-screen
-description: Prove a change works with short before/after videos (or screenshots when a video adds nothing), shown to the user in Claude Code. Use after any change with a visible result, e.g. a UI fix, a layout or styling change, a new screen or flow, CLI or TUI output, a rendered chart, or when the user asks for a video, screenshots, a before/after, a GIF, or a demo of the change working.
+description: Prove a change works with short before/after videos (or screenshots when a video adds nothing), shown to the user. Use after any change with a visible result, e.g. a UI fix, a layout or styling change, a new screen or flow, CLI or TUI output, a rendered chart, or when the user asks for a video, screenshots, a before/after, a GIF, or a demo of the change working.
 ---
 
-Follow the prove-it-works skill first. This skill adds recordings: what the change looked like before, what it looks like after, and both shown to the user inside Claude Code.
+Follow the prove-it-works skill first. This skill adds recordings: what the change looked like before, what it looks like after, and both shown to the user.
 
 ## Plan the shots
 
@@ -22,7 +22,7 @@ Follow the prove-it-works skill first. This skill adds recordings: what the chan
 ## Capture the after
 
 - Make the change, then record the same steps again.
-- Check both sides yourself before showing them. The Read tool can't open a video, so pull frames out with `ffmpeg -i after.mp4 -vf fps=2 /tmp/proof/<slug>/check/%03d.png` and read those. Check that the after video really shows the fix and that nothing else on screen broke. Note the frame on each side that shows the problem or the fix most clearly; its time in seconds is its number minus 1, divided by 2 (frame `007.png` is at 3 seconds).
+- Check both sides yourself before showing them. For video, pull frames out with `ffmpeg -i after.mp4 -vf fps=2 /tmp/proof/<slug>/check/%03d.png` and read those. Check that the after video really shows the fix and that nothing else on screen broke. Note the frame on each side that shows the problem or the fix most clearly; its time in seconds is its number minus 1, divided by 2 (frame `007.png` is at 3 seconds).
 
 ## How to capture
 
@@ -42,11 +42,27 @@ Save everything under `/tmp/proof/<short-slug>/` with absolute paths: `before.mp
   ffmpeg -y -i raw.webm -ss 0.5 -t 10 -vf "scale='min(1280,iw)':-2,fps=15" -c:v libx264 -crf 28 -preset veryfast -pix_fmt yuv420p -an -movflags +faststart after.mp4
   ```
 
-## Show it in Claude Code
+## Show the result
 
-- If the `mcp__proof-viewer__show_proof` tool is available, call it with `title` (the one line from "Plan the shots") and `before` and `after` as lists of absolute paths. Each list holds one video or GIF, one PNG, or numbered PNG frames. The proof-viewer mod draws both sides next to each other under that call in the transcript. Each side is one still picture, because the terminal can't play animation without slowing the session down. For a video, pass `before_at` and `after_at`: the time in seconds of the frame you noted while checking. Without them the last frame is shown. A video's picture has a ▶ badge in its center, and clicking the picture opens the video in the default video player (QuickTime), where it plays at full speed outside the session. A GIF or WebM is converted to MP4 first, since QuickTime can't open those. A single PNG is shown as is.
-- If the tool is not available, pull a few key frames from each video with ffmpeg (`ffmpeg -i after.mp4 -vf fps=1 frames/%03d.png`), open them with the Read tool so they appear in the conversation, and give the user the video paths. The tool comes from the proof-viewer mod in this skill's own folder, which Claude Code loads when the skill is installed in a skills folder (`~/.claude/skills/<name>` or a project's `.claude/skills/<name>`). If it is missing, tell the user once to restart Claude Code, and if that doesn't help, to install the skill there.
-- Give the user the paths of the videos so they can play or share them. To make a shareable GIF from a video: `ffmpeg -y -i after.mp4 -vf "fps=10,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen[p];[b][p]paletteuse" after.gif`.
+### All harnesses
+
+Generate one portable comparison page with the `proof-viewer` MCP server. It embeds the original recordings. Keep the HTML local unless the user asks to share it. Discover its `show_proof` tool (Claude calls it `mcp__proof-viewer__show_proof`). Pass a short `title`, and `before` and `after` arrays of absolute paths. Each side accepts one video, GIF, PNG, or ordered PNG frames. Omit `before` for a new feature. Set `before_at` and `after_at` in seconds for the clearest frames. Otherwise the last frame is used.
+
+Check the returned images. Lead the reply with the exact `[Open comparison](http://127.0.0.1:…)` Markdown link returned by the tool. Never invent a URL. Let the user click to open it. Do not launch a browser automatically. The link works on the MCP host while the server is running. In Codex CLI, keep the HTML path as plain code for later use. Only label an HTTP URL “Open comparison”. Local file links open the preview pane.
+
+When the tool returns no browser URL (for example, in a restricted sandbox or with `--once`), show the macOS `open` command with the actual HTML path in a code block on Mac. Elsewhere give the path as plain code. If the tool returns only a path without the macOS command on Mac, the running server may predate browser links. Restart the client before retrying. In Codex CLI, link the PNGs separately for side-pane previews. Keep video links separate from images. Claude Code's optional terminal renderer provides clickable thumbnails.
+
+If the binary is missing, build it with `cargo build --release --locked` from this skill’s directory. If the server isn't registered, run the same viewer directly with JSON on stdin, for example:
+
+```sh
+printf '%s\n' '{"title":"Save stays visible","before":["/tmp/proof/save/before.mp4"],"after":["/tmp/proof/save/after.mp4"]}' | "<skill directory>/target/release/proof-viewer" --once
+```
+
+Use actual paths. Mention the one-time setup in `install.sh` when registration is missing. If preparation fails, correct the inputs or report the error and supply the original files.
+
+### Codex desktop and Claude Code desktop
+
+Present evidence directly in the reply. Embed labeled before and after images with Markdown image syntax and absolute paths. For motion, attach or embed playable videos when supported, otherwise link each recording beside its still. If attachments or local images cannot render, give direct file links or absolute paths. Include the comparison page alongside the direct previews. Skip terminal-specific plugin instructions. For an ambiguous client, include the images and links.
 
 ## Report
 
