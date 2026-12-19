@@ -1,0 +1,15 @@
+#!/bin/sh
+# Build on first use or after an update, preserving the caller's project directory.
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd -P)
+binary="$root/target/release/catchup"
+if [ ! -f "$root/Cargo.toml" ]; then
+    exec "$binary" "$@"
+fi
+for source in "$root"/Cargo.toml "$root"/Cargo.lock "$root"/src/*.rs; do
+    if [ ! -x "$binary" ] || [ "$source" -nt "$binary" ]; then
+        cargo build --quiet --release --locked --manifest-path "$root/Cargo.toml" --target-dir "$root/target"
+        break
+    fi
+done
+exec "$binary" "$@"

@@ -7,7 +7,9 @@ Rebuild just enough context from the last session to continue the work. Read the
 
 ## Read the end of the last session
 
-- Run `python3 <this skill's folder>/scripts/catchup.py`. It finds the most recent past Claude Code session for the current directory, skips the session running now, and prints the last 3 user prompts with the agent's replies. Tool calls show as one-line summaries, tool output is left out, and it stops early at a compaction summary. It ends with up to 15 of the files edited in that session, the most recently edited last. Files changed through Bash are not listed, so `git status` is the full picture.
+Release bundles include the executable. Source checkouts build it with Cargo on first use and after updates. Run it from the project you want to resume.
+
+- Run `"<this skill's folder>/scripts/catchup"` in Claude Code. In Codex append `--source codex` (also for listing and picking). Use the requested source when resuming across agents. It finds the most recent past session from that source for the current directory, skips the session running now, and prints the last 3 user prompts with the agent's replies. Tool calls show as one-line summaries, tool output is left out, and it stops early at a compaction summary. It ends with up to 15 of the files edited in that session, the most recently edited last. Files changed through shell commands or Codex tools are not listed, so `git status` is the full picture.
 - Don't open the raw transcript files. They are mostly tool output and are many times larger.
 - Check that it picked the right session: the last prompt should match what the user wants to resume. If it doesn't, run with `--list` and then `--pick <n>`, or pass `--session <path>` to read a transcript file directly.
 - Stop reading once you can say what the goal was, what got done, and what was in progress or waiting on the user. If the tail doesn't tell you that, rerun with `--prompts 6`, then `--prompts 12`. Don't go further back unless the user asks.
